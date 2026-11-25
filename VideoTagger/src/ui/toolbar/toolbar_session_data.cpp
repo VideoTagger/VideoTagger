@@ -179,12 +179,16 @@ namespace vt::ui
 
 		ctx_.add_event_listener<attribute_added_event>([this, source](const attribute_added_event& event)
 		{
+			if (!event.added()) return;
+
 			remove_non_persistent(source);
 			request_register_tools(source);
 		});
 
 		ctx_.add_event_listener<attribute_deleted_event>([this, source](const attribute_deleted_event& event)
 		{
+			if (!event.deleted()) return;
+
 			remove_non_persistent(source);
 			request_register_tools(source);
 		});

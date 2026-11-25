@@ -624,6 +624,8 @@ namespace vt
 
 		ctx_.add_event_listener<attribute_deleted_event>([this](const attribute_deleted_event& event)
 		{
+			if (!event.deleted()) return;
+
 			if (selected_region_.has_value())
 			{
 				if (selected_region_->attribute_name == event.attribute_name())
@@ -648,6 +650,8 @@ namespace vt
 
 		ctx_.add_event_listener<attribute_renamed_event>([this](const attribute_renamed_event& event)
 		{
+			if (!event.renamed()) return;
+
 			if (selected_region_.has_value())
 			{
 				if (selected_region_->attribute_name == event.attribute_name())

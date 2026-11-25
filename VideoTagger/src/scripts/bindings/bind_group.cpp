@@ -3,6 +3,9 @@
 #include <core/app_context.hpp>
 #include "proxies.hpp"
 
+#include <events/timeline/segment_insert_request_event.hpp>
+#include <events/timeline/segment_inserted_event.hpp>
+
 void vt::bindings::bind_group(pybind11::module_& mod)
 {
 	namespace py = pybind11;
@@ -29,17 +32,25 @@ void vt::bindings::bind_group(pybind11::module_& mod)
 
 		group.ptr->insert(video_group::video_info{ vid.id, offset.total_nanoseconds });
 	}, py::arg("video"), py::arg("offset"))
-	.def("add_timestamp", [](vt_video_group& group, vt_tag t, timestamp start) -> std::optional<vt_segment>
+	.def("add_timestamp", [](vt_video_group& group, vt_tag t, timestamp start)
 	{
-		auto& segments = group.ptr->segments()[t.ptr->name];
-		auto insert_result = segments.insert(start);
-		if (insert_result.inserted())
+		auto task = ctx_.add_disposable_event_listener<segment_inserted_event>([&t](const segment_inserted_event& e) -> std::optional<vt_segment>
 		{
-			auto inserted_id = insert_result.inserted_segment();
+			if (!e.inserted() or !e.tag().has_value()) return std::nullopt;
+
+			auto& storage = e.storage();
+			auto segments_it = storage.find(*e.tag());
+			if (segments_it == storage.end()) return std::nullopt;
+
+			auto& segments = segments_it->second;
+			auto inserted_id = e.id();
 			auto& segment = segments.at(inserted_id);
 			return vt_segment{ t, &segments, inserted_id, &segment };
-		}
-		return std::nullopt;
+		});
+
+		ctx_.dispatch_event_on_main<segment_insert_request_event>("script", group.ptr->segments(), t.ptr->name, start, false, true);
+		
+		return task;
 	}, py::arg("tag"), py::arg("start"))
 	.def("add_segment", [](vt_video_group& group, vt_tag& t, timestamp start, timestamp end) -> std::optional<vt_segment>
 	{

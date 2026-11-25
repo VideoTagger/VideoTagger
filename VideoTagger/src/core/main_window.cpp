@@ -1149,72 +1149,87 @@ namespace vt
 	{
 		ctx_.add_event_listener<attribute_add_request_event>([this](const attribute_add_request_event& event)
 		{
-			auto& tags = ctx_.current_project->tags;
-			auto tag_it = tags.find(event.tag_name());
-			if (tag_it == tags.end()) return;
+			static constexpr auto add_attribute = [](const attribute_add_request_event& event)
+			{
+				auto& tags = ctx_.current_project->tags;
+				auto tag_it = tags.find(event.tag_name());
+				if (tag_it == tags.end()) return false;
 
-			auto& attributes = tag_it->attributes;
-			auto attr_it = attributes.find(event.attribute_name());
-			if (attr_it != attributes.end()) return;
+				auto& attributes = tag_it->attributes;
+				auto attr_it = attributes.find(event.attribute_name());
+				if (attr_it != attributes.end()) return false;
 
-			auto attr_ptr = ctx_.attr_registry.new_attribute(event.type_name(), event.attribute_name());
-			if (attr_ptr == nullptr) return;
+				auto attr_ptr = ctx_.attr_registry.new_attribute(event.type_name(), event.attribute_name());
+				if (attr_ptr == nullptr) return false;
 
-			auto [_, inserted] = attributes.try_emplace(event.attribute_name(), std::move(attr_ptr));
-			if (!inserted) return;
+				auto [_, inserted] = attributes.try_emplace(event.attribute_name(), std::move(attr_ptr));
+				if (!inserted) return false;
 
-			ctx_.is_project_dirty = true;
-			ctx_.dispatch_event<attribute_added_event>(event_source_, event.tag_name(), event.attribute_name());
+				ctx_.is_project_dirty = true;
+				return true;
+			};
+
+			ctx_.dispatch_event<attribute_added_event>(event_source_, event.tag_name(), event.attribute_name(), add_attribute(event));
 		});
 
 		ctx_.add_event_listener<attribute_delete_request_event>([this](const attribute_delete_request_event& event)
 		{
-			auto& tags = ctx_.current_project->tags;
-			auto tag_it = tags.find(event.tag_name());
-			if (tag_it == tags.end()) return;
-
-			auto& attributes = tag_it->attributes;
-			auto attr_it = attributes.find(event.attribute_name());
-			if (attr_it == attributes.end()) return;
-
-			for (auto& [_, group] : ctx_.current_project->video_groups)
+			static constexpr auto delete_attribute = [](const event_source& source, const attribute_delete_request_event& event)
 			{
-				auto& storage = group.segments();
-				auto segments_it = storage.find(event.tag_name());
-				if (segments_it == storage.end()) continue;
+				auto& tags = ctx_.current_project->tags;
+				auto tag_it = tags.find(event.tag_name());
+				if (tag_it == tags.end()) return false;
 
-				segments_it->second.erase_attribute_instances(event.attribute_name(), [this, &event](segment_id segment_id, video_id_t video_id, impl::attribute_instance* instance)
+				auto& attributes = tag_it->attributes;
+				auto attr_it = attributes.find(event.attribute_name());
+				if (attr_it == attributes.end()) return false;
+
+				for (auto& [_, group] : ctx_.current_project->video_groups)
 				{
-					ctx_.dispatch_event<attribute_instance_deleted_event>(event_source_, event.tag_name(), segment_id, video_id, instance);
-				});
-			}
+					auto& storage = group.segments();
+					auto segments_it = storage.find(event.tag_name());
+					if (segments_it == storage.end()) continue;
 
-			attributes.erase(attr_it);
+					segments_it->second.erase_attribute_instances(event.attribute_name(), [&source, &event](segment_id segment_id, video_id_t video_id, impl::attribute_instance* instance)
+					{
+						ctx_.dispatch_event<attribute_instance_deleted_event>(source, event.tag_name(), segment_id, video_id, instance);
+					});
+				}
 
-			ctx_.is_project_dirty = true;
-			ctx_.dispatch_event<attribute_deleted_event>(event_source_, event.tag_name(), event.attribute_name());
+				attributes.erase(attr_it);
+
+				ctx_.is_project_dirty = true;
+				return true;
+			};
+
+			ctx_.dispatch_event<attribute_deleted_event>(event_source_, event.tag_name(), event.attribute_name(), delete_attribute(event_source_, event));
 		});
 
 		ctx_.add_event_listener<attribute_rename_request_event>([this](const attribute_rename_request_event& event)
 		{
-			if (event.new_name().empty()) return;
+			static constexpr auto rename_attribute = [](const attribute_rename_request_event& event)
+			{
+				if (event.new_name().empty()) return false;
 
-			auto& tags = ctx_.current_project->tags;
-			auto tag_it = tags.find(event.tag_name());
-			if (tag_it == tags.end()) return;
+				auto& tags = ctx_.current_project->tags;
+				auto tag_it = tags.find(event.tag_name());
+				if (tag_it == tags.end()) return false;
 
-			auto& attributes = tag_it->attributes;
-			auto attr_it = attributes.find(event.attribute_name());
-			if (attr_it == attributes.end()) return;
-			if (attributes.find(event.new_name()) != attributes.end()) return;
+				auto& attributes = tag_it->attributes;
+				auto attr_it = attributes.find(event.attribute_name());
+				if (attr_it == attributes.end()) return false;
+				if (attributes.find(event.new_name()) != attributes.end()) return false;
 
-			auto node = attributes.extract(attr_it);
-			node.key() = event.new_name();
-			node.mapped()->set_name(event.new_name());
-			attributes.insert(std::move(node));
+				auto node = attributes.extract(attr_it);
+				node.key() = event.new_name();
+				node.mapped()->set_name(event.new_name());
+				attributes.insert(std::move(node));
 
-			ctx_.is_project_dirty = true;
-			ctx_.dispatch_event<attribute_renamed_event>(event_source_, event.tag_name(), event.attribute_name(), event.new_name());
+				ctx_.is_project_dirty = true;
+				return true;
+			};
+
+			ctx_.dispatch_event<attribute_renamed_event>(event_source_, event.tag_name(), event.attribute_name(), event.new_name(), rename_attribute(event));
 		});
 	}
 

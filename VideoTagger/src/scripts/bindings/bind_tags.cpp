@@ -2,13 +2,20 @@
 #include "bind_tags.hpp"
 #include <core/app_context.hpp>
 #include "proxies.hpp"
+#include "bind_task.hpp"
 
 #include <events/tags/tag_add_request_event.hpp>
+#include <events/tags/tag_added_event.hpp>
 #include <events/tags/tag_delete_request_event.hpp>
+#include <events/tags/tag_deleted_event.hpp>
 #include <events/tags/tag_rename_request_event.hpp>
+#include <events/tags/tag_renamed_event.hpp>
 #include <events/attributes/attribute_add_request_event.hpp>
+#include <events/attributes/attribute_added_event.hpp>
 #include <events/attributes/attribute_delete_request_event.hpp>
+#include <events/attributes/attribute_deleted_event.hpp>
 #include <events/attributes/attribute_rename_request_event.hpp>
+#include <events/attributes/attribute_renamed_event.hpp>
 
 void vt::bindings::bind_tags(pybind11::module_& mod)
 {
@@ -26,11 +33,15 @@ void vt::bindings::bind_tags(pybind11::module_& mod)
 	{
 		return t.ptr->name;
 	})
-	.def("set_name", [](vt_tag& t, const std::string& name) -> bool
+	.def("set_name", [](vt_tag& t, const std::string& name)
 	{
-		ctx_.dispatch_event<tag_rename_request_event>("script", *t.storage, t.ptr->name, name);
-		//HACK: Should probably use event listener
-		return t.ptr->name == name;
+		auto task = ctx_.add_disposable_event_listener<tag_renamed_event>([](const tag_renamed_event& e)
+		{
+			return e.renamed();
+		});
+
+		ctx_.dispatch_event_on_main<tag_rename_request_event>("script", *t.storage, t.ptr->name, name);
+		return task;
 	}, py::arg("name"))
 	.def_property("color", [](const vt_tag& t)
 	{
@@ -40,24 +51,32 @@ void vt::bindings::bind_tags(pybind11::module_& mod)
 	{
 		t.ptr->color = color;
 	})
-	.def("add_attribute", [](vt_tag& t, const std::string& name, const std::string& type_name) -> std::optional<vt_attribute>
+	.def("add_attribute", [](vt_tag& t, const std::string& name, const std::string& type_name)
 	{
-		if (t.ptr->attributes.count(name) > 0) return std::nullopt;
+		auto task = ctx_.add_disposable_event_listener<attribute_added_event>([&t](const attribute_added_event& e) -> std::optional<vt_attribute>
+		{
+			if (!e.added()) return std::nullopt;
 
-		ctx_.dispatch_event<attribute_add_request_event>("script", t.ptr->name, name, type_name);
-		//HACK: Should probably use event listener
-		auto it = t.ptr->attributes.find(name);
-		if (it == t.ptr->attributes.end()) return std::nullopt;
+			auto it = t.ptr->attributes.find(e.attribute_name());
+			if (it == t.ptr->attributes.end()) return std::nullopt;
 
-		return vt_attribute{ t, it->second.get() };
+			return vt_attribute{ t, it->second.get() };
+		});
+
+		ctx_.dispatch_event_on_main<attribute_add_request_event>("script", t.ptr->name, name, type_name);
+		
+		return task;
 	}, py::arg("name"), py::arg("type"))
-	.def("remove_attribute", [](vt_tag& t, const std::string& name) -> bool
+	.def("remove_attribute", [](vt_tag& t, const std::string& name)
 	{
-		if (t.ptr->attributes.count(name) == 0) return false;
+		auto task = ctx_.add_disposable_event_listener<attribute_deleted_event>([&t](const attribute_deleted_event& e)
+		{
+			return e.deleted();
+		});
 
-		ctx_.dispatch_event<attribute_delete_request_event>("script", t.ptr->name, name);
-		//HACK: Should probably use event listener
-		return (t.ptr->attributes.count(name) == 0);
+		ctx_.dispatch_event_on_main<attribute_delete_request_event>("script", t.ptr->name, name);
+
+		return task;
 	}, py::arg("name"))
 	.def("get_attribute", [](vt_tag& t, const std::string& name) -> std::optional<vt_attribute>
 	{
@@ -72,23 +91,30 @@ void vt::bindings::bind_tags(pybind11::module_& mod)
 	}, py::arg("name"));
 	
 	class_tag_storage
-	.def("add_tag", [](tag_storage& tags, const std::string& name, uint32_t color) -> std::optional<vt_tag>
+	.def("add_tag", [](tag_storage& tags, const std::string& name, uint32_t color)
 	{
-		if (tags.contains(name)) return std::nullopt;
+		auto task = ctx_.add_disposable_event_listener<tag_added_event>([&tags](const tag_added_event& e) -> std::optional<vt_tag>
+		{
+			if (!e.added()) return std::nullopt;
 
-		ctx_.dispatch_event<tag_add_request_event>("script", tags, name, color);
+			auto it = tags.find(e.tag_name());
+			if (it == tags.end()) return std::nullopt;
+			return vt_tag{ &tags, &(*it) };
+		});
 
-		auto it = tags.find(name);
-		if (it == tags.end()) return std::nullopt;
+		ctx_.dispatch_event_on_main<tag_add_request_event>("script", tags, name, color);
 
-		return vt_tag{ &tags, &(*it) };
+		return task;
 	}, py::arg("name"), py::arg("color"))
-	.def("remove_tag", [](tag_storage& tags, const std::string& name) -> bool
+	.def("remove_tag", [](tag_storage& tags, const std::string& name)
 	{
-		if (!tags.contains(name)) return false;
+		auto task = ctx_.add_disposable_event_listener<tag_deleted_event>([&tags](const tag_deleted_event& e)
+		{
+			return e.deleted();
+		});
 
-		ctx_.dispatch_event<tag_delete_request_event>("script", tags, name);
-		return !tags.contains(name);
+		ctx_.dispatch_event_on_main<tag_delete_request_event>("script", tags, name);
+		return task;
 	}, py::arg("name"))
 	.def("get_tag", [](tag_storage& tags, const std::string& name) -> std::optional<vt_tag>
 	{
@@ -110,10 +136,19 @@ void vt::bindings::bind_tags(pybind11::module_& mod)
 			tag_names.push_back(tag.name);
 		}
 
+		std::vector<task<void>> tasks;
 		for (auto& name : tag_names)
 		{
-			ctx_.dispatch_event<tag_delete_request_event>("script", tags, name);
+			tasks.push_back(ctx_.dispatch_event_on_main<tag_delete_request_event>("script", tags, name));
 		}
+
+		return ctx_.tasks.run([tasks = std::move(tasks)]() mutable
+		{
+			for (auto& task : tasks)
+			{
+				task.result();
+			}
+		});
 	})
 	.def_property_readonly("list", [](tag_storage& tags) -> std::vector<vt_tag>
 	{
@@ -185,8 +220,13 @@ void vt::bindings::bind_tags(pybind11::module_& mod)
 	})
 	.def("set_name", [](const vt_attribute& attr, const std::string& name)
 	{
-		ctx_.dispatch_event<attribute_rename_request_event>("script", attr.tag.ptr->name, attr.ptr->name(), name);
-		return attr.ptr->name() == name;
+		auto task = ctx_.add_disposable_event_listener<attribute_renamed_event>([](const attribute_renamed_event& e)
+		{
+			return e.renamed();
+		});
+
+		ctx_.dispatch_event_on_main<attribute_rename_request_event>("script", attr.tag.ptr->name, attr.ptr->name(), name);
+		return task;
 	}, py::arg("name"))
 	.def_property_readonly("type", [](const vt_attribute& attr)
 	{
