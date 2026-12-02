@@ -106,6 +106,9 @@ uv run ./scripts/vpk_package.py
 - [OpenCV Extra](https://github.com/opencv/opencv_contrib)
 - [glad](https://github.com/Dav1dde/glad)
 - [onnxruntime](https://github.com/microsoft/onnxruntime)
+- [stb](https://github.com/nothings/stb)
+- [uriparser](https://github.com/uriparser/uriparser)
+- [zipper](https://github.com/VideoTagger/zipper)
 
 ## License
 This software is licensed under the [MIT License](/LICENSE).
