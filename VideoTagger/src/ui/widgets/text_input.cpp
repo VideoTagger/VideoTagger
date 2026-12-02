@@ -48,7 +48,12 @@ namespace vt::ui
 		width_ = width;
 	}
 
-	bool text_input::is_hovered() const
+    bool text_input::has_validator() const
+    {
+        return validator_ != nullptr;
+    }
+
+    bool text_input::is_hovered() const
 	{
 		return state_ == widget_state::hovered;
 	}
@@ -101,7 +106,7 @@ namespace vt::ui
 			state_ = widget_state::normal;
 		}
 
-		auto val_result = validator_ != nullptr ? validator_(input_) : std::nullopt;
+		auto val_result = has_validator() ? validator_(input_) : std::nullopt;
 		bool valid = !val_result.has_value();
 		//widgets::color_indicator(3.0f, valid ? ImGui::ColorConvertFloat4ToU32({0.15f, 0.75f, 0.15f, 1.f}) : 0xFF3E36FF);
 		//ImGui::SameLine();
@@ -122,7 +127,7 @@ namespace vt::ui
 		ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 3.f);
 
 		static constexpr auto icon = icons::exclamation;
-		auto icon_size = ImGui::CalcTextSize(icon);
+		auto icon_size = has_validator() ? ImGui::CalcTextSize(icon) : ImVec2{};
 		bool is_empty = input_.empty();
 		bool push_password_font = is_password() and !is_empty;
 		if (push_password_font)
@@ -154,7 +159,7 @@ namespace vt::ui
 			ImGui::PopFont();
 		}
 
-		if (!valid and validator_ != nullptr)
+		if (!valid and has_validator())
 		{
 			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2{});
 			ImGui::SameLine();
@@ -165,10 +170,12 @@ namespace vt::ui
 		}
 		else
 		{
+			/*
 			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2{});
 			ImGui::SameLine();
 			ImGui::Dummy(icon_size);
 			ImGui::PopStyleVar();
+			*/
 		}
 		ImGui::PopStyleVar(2);
 		ImGui::PopStyleColor(3);

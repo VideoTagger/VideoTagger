@@ -123,7 +123,7 @@ namespace vt::ui::windows
 		ImGui::SeparatorEx(ImGuiSeparatorFlags_Vertical);
 		ImGui::SameLine();
 
-		if (widgets::search_bar("##ConsoleMessageFilter", "Filter...", filter))
+		if (widgets::search_bar("##ConsoleMessageFilter", ctx_.lang->get("filter_hint").c_str(), filter, 0.f, true, icons::filter))
 		{
 			filter = utils::string::to_lowercase(utils::string::trim_whitespace(filter));
 		}

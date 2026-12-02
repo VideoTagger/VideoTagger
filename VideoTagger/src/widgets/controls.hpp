@@ -4,6 +4,7 @@
 
 #include <SDL.h>
 #include <imgui.h>
+#include <ui/icons.hpp>
 #include <utils/timestamp.hpp>
 #include <utils/vec.hpp>
 
@@ -16,7 +17,7 @@ namespace vt::widgets
 	extern bool timestamp_control(const std::string& name, timestamp& timestamp, int64_t min_timestamp, int64_t max_timestamp, bool* was_activated, bool* was_released, bool fill_area = true);
 	extern bool frame_dragger(int64_t& frame, bool& is_dragging);
 	
-	extern bool search_bar(const char* label, const char* hint, std::string& buffer, float width = 0.0f, bool enable_button = true, ImGuiInputTextFlags flags = ImGuiInputTextFlags_AutoSelectAll | ImGuiInputTextFlags_EscapeClearsAll | ImGuiInputTextFlags_EnterReturnsTrue);
+	extern bool search_bar(const char* label, const char* hint, std::string& buffer, float width = 0.0f, bool enable_button = true, const std::string& icon = icons::search, ImGuiInputTextFlags flags = ImGuiInputTextFlags_AutoSelectAll | ImGuiInputTextFlags_EscapeClearsAll | ImGuiInputTextFlags_EnterReturnsTrue);
 
 	extern ImVec2 calc_selectable_tile_size(ImVec2 tile_size);
 	//TODO: Consider moving these parameters into a struct

@@ -30,6 +30,7 @@ namespace vt::ui
 		void set_is_password(bool value);
 		void set_width(float width = 0.f);
 
+		bool has_validator() const;
 		bool is_hovered() const;
 		bool is_active() const;
 		widget_state state() const;

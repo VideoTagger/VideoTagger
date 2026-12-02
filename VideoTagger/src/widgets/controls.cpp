@@ -2,6 +2,7 @@
 #include "controls.hpp"
 #include <ui/icons.hpp>
 #include <ui/widgets/common.hpp>
+#include <ui/widgets/text_input.hpp>
 #include "time_input.hpp"
 
 namespace vt::widgets
@@ -191,7 +192,7 @@ namespace vt::widgets
 		return result;
     }
 
-	extern bool search_bar(const char* label, const char* hint, std::string& buffer, float width, bool enable_button, ImGuiInputTextFlags flags)
+	extern bool search_bar(const char* label, const char* hint, std::string& buffer, float width, bool enable_button, const std::string& icon, ImGuiInputTextFlags flags)
 	{
 		//TODO: Something here messes up with tooltip rounding, fix this
 		bool empty = buffer.empty();
@@ -203,14 +204,21 @@ namespace vt::widgets
 
 		ImGui::PushID(label);
 		float text_width = ImGui::GetTextLineHeight() + ImGui::GetStyle().FramePadding.x * 2;
-		ImGui::SetNextItemWidth(width - text_width);
 		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2{});
 		ImGui::BeginGroup();
-		result &= ImGui::InputTextWithHint(label, hint, &buffer, flags);
+		ui::text_input input(label, buffer, hint);
+		input.set_flags(flags);
+		input.set_width(width - text_width);
+
+		if (input.render())
+		{
+			result = true;
+			buffer = input.trimmed_input();
+		}
 
 		ImGui::SameLine();
 		if (!enable_button or empty) ImGui::BeginDisabled();
-		result |= ImGui::Button(icons::search, { text_width, 0 });
+		result |= ui::icon_button(icon.c_str(), { text_width, 0 });
 		if (!enable_button or empty) ImGui::EndDisabled();
 		ImGui::PopStyleVar();
 		ImGui::EndGroup();

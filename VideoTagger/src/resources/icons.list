@@ -43,6 +43,7 @@ help:e887 # help
 video_group:f49a # animated_images
 video:e02c # movie
 search:e8b6 # search
+filter:ef4f # filter_alt
 terminal:eb8e # terminal
 download:f090 # download
 upload:f09b # upload
