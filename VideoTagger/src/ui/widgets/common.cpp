@@ -143,6 +143,40 @@ namespace vt::ui
 		ImGui::PopStyleVar();
 	}
 
+	void begin_accent_button_style()
+	{
+		const auto& theme = ctx_.current_theme;
+
+		auto btn_color = ImGui::GetStyleColorVec4(ImGuiCol_Button);
+		auto btn_hov_color = ImGui::GetStyleColorVec4(ImGuiCol_ButtonHovered);
+		auto btn_actv_color = ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive);
+
+		//TODO: Move these colors into theme class
+		bool is_disabled = ui::is_item_disabled();
+		ImGui::PushStyleColor(ImGuiCol_Button, is_disabled ? theme.get_float4(theme_color::secondary_light) : theme.get_float4(theme_color::accent_light)); // push button color if diabled or accent color if enabled
+		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, theme.get_float4(theme_color::accent_medium));
+		ImGui::PushStyleColor(ImGuiCol_ButtonActive, theme.get_float4(theme_color::accent_dark));
+
+		//auto text_color = ImGui::GetStyleColorVec4(ImGuiCol_Text);
+		//text_color.x = 1.f - text_color.x;
+		//text_color.y = 1.f - text_color.y;
+		//text_color.z = 1.f - text_color.z;
+		auto text_color = theme.get_float4(theme_color::text_inverted);
+		if (!is_disabled)
+		{
+			ImGui::PushStyleColor(ImGuiCol_Text, text_color);
+		}
+		else
+		{
+			ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+		}
+	}
+
+	void end_accent_button_style()
+	{
+		ImGui::PopStyleColor(4);
+	}
+
     void begin_modal_style()
     {
 		const auto& style = ImGui::GetStyle();
@@ -179,15 +213,17 @@ namespace vt::ui
 		ImGui::PopStyleVar();
 	}
 
-	void label(const std::string& label)
+	void label(const std::string& label, bool sameline)
 	{
-		ImGui::PushStyleColor(ImGuiCol_Button, {});
-		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, {});
-		ImGui::PushStyleColor(ImGuiCol_ButtonActive, {});
-		ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2{ 0, ImGui::GetStyle().FramePadding.y });
-		ImGui::Button(label.c_str());
-		ImGui::PopStyleColor(3);
-		ImGui::PopStyleVar();
+		if (sameline)
+		{
+			ImGui::AlignTextToFramePadding();
+		}
+		ImGui::TextUnformatted(label.c_str());
+		if (sameline)
+		{
+			ImGui::SameLine();
+		}
 	}
 
 	void centered_text(const std::string& text, ImVec2 avail_area, ImVec2 offset)
@@ -264,8 +300,10 @@ namespace vt::ui
 
 	bool rounded_button(const std::string& label, const ImVec2& size)
 	{
+		constexpr float radius = 4.f;
+
 		const auto& style = ImGui::GetStyle();
-		ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 4.f);
+		ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, radius);
 		bool result = ImGui::Button(label.c_str(), size);
 		if (ImGui::IsItemHovered())
 		{
@@ -273,6 +311,155 @@ namespace vt::ui
 		}
 		ImGui::PopStyleVar();
 		return result;
+	}
+
+    bool rounded_button_ex(const std::string& label, const ImVec2& size, const button_rounding& rounding)
+    {
+		constexpr float radius = 4.f;
+
+		ImGuiWindow* window = ImGui::GetCurrentWindow();
+		if (window->SkipItems) return false;
+
+		const ImVec2 pos = ImGui::GetCursorScreenPos();
+		const ImVec2 actual_size = ImGui::CalcItemSize
+		(
+			size, ImGui::CalcTextSize(label.c_str()).x + ImGui::GetStyle().FramePadding.x * 2,
+			ImGui::GetFrameHeight()
+		);
+
+		ImDrawFlags flags = ImDrawFlags_RoundCornersNone;
+		if (rounding.top_left)
+		{
+			flags |= ImDrawFlags_RoundCornersTopLeft;
+		}
+		if (rounding.top_right)
+		{
+			flags |= ImDrawFlags_RoundCornersTopRight;
+		}
+		if (rounding.bottom_left)
+		{
+			flags |= ImDrawFlags_RoundCornersBottomLeft;
+		}
+		if (rounding.bottom_right)
+		{
+			flags |= ImDrawFlags_RoundCornersBottomRight;
+		}
+
+		bool hovered = false;
+		bool held = false;
+		bool pressed = ImGui::InvisibleButton(label.c_str(), actual_size);
+
+		hovered = ImGui::IsItemHovered();
+		held = ImGui::IsItemActive();
+
+		if (hovered)
+		{
+			ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+		}
+
+		auto color = ImGui::GetColorU32(held ? ImGuiCol_ButtonActive :	hovered ? ImGuiCol_ButtonHovered : ImGuiCol_Button);
+		ImDrawList* draw_list = ImGui::GetWindowDrawList();
+
+		draw_list->AddRectFilled
+		(
+			pos,
+			ImVec2(pos.x + actual_size.x, pos.y + actual_size.y),
+			color,
+			radius,
+			flags
+		);
+
+		auto* text_end = ImGui::FindRenderedTextEnd(label.c_str());
+		ImVec2 text_size = ImGui::CalcTextSize(label.c_str(), text_end);
+
+		draw_list->AddText
+		(
+			ImVec2
+			(
+				pos.x + (actual_size.x - text_size.x) * 0.5f,
+				pos.y + (actual_size.y - text_size.y) * 0.5f
+			),
+			ImGui::GetColorU32(ImGuiCol_Text),
+			label.c_str(),
+			text_end
+		);
+		return pressed;
+    }
+
+	bool rounded_button_ex(const std::string& inactive_label, const std::string& active_label, const ImVec2& size, const button_rounding& rounding)
+	{
+		constexpr float radius = 4.f;
+
+		ImGuiWindow* window = ImGui::GetCurrentWindow();
+		if (window->SkipItems) return false;
+
+		auto id = fmt::format("##{}###{}", inactive_label, active_label);;
+		bool active = ImGui::GetActiveID() == ImGui::GetID(id.c_str());
+		auto& label = active ? active_label : inactive_label;
+
+		const ImVec2 pos = ImGui::GetCursorScreenPos();
+		const ImVec2 actual_size = ImGui::CalcItemSize
+		(
+			size, ImGui::CalcTextSize(label.c_str()).x + ImGui::GetStyle().FramePadding.x * 2,
+			ImGui::GetFrameHeight()
+		);
+
+		ImDrawFlags flags = ImDrawFlags_RoundCornersNone;
+		if (rounding.top_left)
+		{
+			flags |= ImDrawFlags_RoundCornersTopLeft;
+		}
+		if (rounding.top_right)
+		{
+			flags |= ImDrawFlags_RoundCornersTopRight;
+		}
+		if (rounding.bottom_left)
+		{
+			flags |= ImDrawFlags_RoundCornersBottomLeft;
+		}
+		if (rounding.bottom_right)
+		{
+			flags |= ImDrawFlags_RoundCornersBottomRight;
+		}
+
+		bool hovered = false;
+		bool pressed = ImGui::InvisibleButton(id.c_str(), actual_size);
+
+		hovered = ImGui::IsItemHovered();
+		active = ImGui::IsItemActive();
+
+		if (hovered)
+		{
+			ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+		}
+		
+		auto color = ImGui::GetColorU32(active ? ImGuiCol_ButtonActive : hovered ? ImGuiCol_ButtonHovered : ImGuiCol_Button);
+		ImDrawList* draw_list = ImGui::GetWindowDrawList();
+
+		draw_list->AddRectFilled
+		(
+			pos,
+			ImVec2(pos.x + actual_size.x, pos.y + actual_size.y),
+			color,
+			radius,
+			flags
+		);
+
+		auto* text_end = ImGui::FindRenderedTextEnd(label.c_str());
+		ImVec2 text_size = ImGui::CalcTextSize(label.c_str(), text_end);
+
+		draw_list->AddText
+		(
+			ImVec2
+			(
+				pos.x + (actual_size.x - text_size.x) * 0.5f,
+				pos.y + (actual_size.y - text_size.y) * 0.5f
+			),
+			ImGui::GetColorU32(ImGuiCol_Text),
+			label.c_str(),
+			text_end
+		);
+		return pressed;
 	}
 
     bool drag_handle(const ImVec2& size)
@@ -327,33 +514,9 @@ namespace vt::ui
 
 	bool accent_button(const std::string& label, const ImVec2& size)
 	{
-		const auto& theme = ctx_.current_theme;
-
-		auto btn_color = ImGui::GetStyleColorVec4(ImGuiCol_Button);
-		auto btn_hov_color = ImGui::GetStyleColorVec4(ImGuiCol_ButtonHovered);
-		auto btn_actv_color = ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive);
-
-		//TODO: Move these colors into theme class
-		bool is_disabled = ui::is_item_disabled();
-		ImGui::PushStyleColor(ImGuiCol_Button, is_disabled ? theme.get_float4(theme_color::secondary_light) : theme.get_float4(theme_color::accent_light)); // push button color if diabled or accent color if enabled
-		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, theme.get_float4(theme_color::accent_medium));
-		ImGui::PushStyleColor(ImGuiCol_ButtonActive, theme.get_float4(theme_color::accent_dark));
-
-		//auto text_color = ImGui::GetStyleColorVec4(ImGuiCol_Text);
-		//text_color.x = 1.f - text_color.x;
-		//text_color.y = 1.f - text_color.y;
-		//text_color.z = 1.f - text_color.z;
-		auto text_color = theme.get_float4(theme_color::text_inverted);
-		if (!is_disabled)
-		{
-			ImGui::PushStyleColor(ImGuiCol_Text, text_color);
-		}
-		else
-		{
-			ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-		}
+		begin_accent_button_style();
 		bool result = rounded_button(label, size);
-		ImGui::PopStyleColor(4);
+		end_accent_button_style();
 		return result;
 	}
 
@@ -369,6 +532,26 @@ namespace vt::ui
 		ImGui::PushStyleColor(ImGuiCol_ButtonActive, theme.get_float4(theme_color::secondary_dark));
 
 		bool result = rounded_button(label, size);
+		ImGui::PopStyleColor(3);
+		return result;
+	}
+
+	bool button_square(const std::string& label, const ImVec2& size)
+	{
+		const auto& theme = ctx_.current_theme;
+		auto btn_color = ImGui::GetStyleColorVec4(ImGuiCol_Button);
+		auto btn_hov_color = ImGui::GetStyleColorVec4(ImGuiCol_ButtonHovered);
+		auto btn_actv_color = ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive);
+
+		ImGui::PushStyleColor(ImGuiCol_Button, theme.get_float4(theme_color::secondary_light));
+		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, theme.get_float4(theme_color::secondary_medium));
+		ImGui::PushStyleColor(ImGuiCol_ButtonActive, theme.get_float4(theme_color::secondary_dark));
+
+		bool result = ImGui::Button(label.c_str(), size);
+		if (ImGui::IsItemHovered())
+		{
+			ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+		}
 		ImGui::PopStyleColor(3);
 		return result;
 	}

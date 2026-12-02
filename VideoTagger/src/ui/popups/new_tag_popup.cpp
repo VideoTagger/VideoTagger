@@ -47,14 +47,17 @@ namespace vt::ui
 	{
 		auto& tags = ctx_.current_project->tags;
 
-
-		tag_name_input_.render_with_label(ctx_.lang->get("popup.new_tag.tag_name"));
-
+		ui::label(ctx_.lang->get("popup.new_tag.tag_name"));
 		if (ui::color_button("##ColorPreview", color_picker_.color(), ImGuiColorEditFlags_NoAlpha | ImGuiColorEditFlags_NoTooltip))
 		{
 			color_picker_.set_opened(true);
 		}
+		ImGui::SameLine();
+		tag_name_input_.render();
+
 		color_picker_.render("##TagColorPicker", ImGuiColorEditFlags_NoAlpha | ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_NoSmallPreview);
+
+		ui::vertical_item_spacer();
 
 		std::vector<std::pair<int, std::string>> buttons
 		{
@@ -63,16 +66,16 @@ namespace vt::ui
 		};
 		ui::button_bar<int>::render(buttons, tag_name_input_.is_valid(), [&](int id)
 		{
-				switch (id)
+			switch (id)
+			{
+				case 0:
 				{
-					case 0:
-					{
-						ctx_.dispatch_event<tag_add_request_event>(event_source_, tags, tag_name_input_.input(), ImGui::ColorConvertFloat4ToU32(color_picker_.color()));
-						close();
-						break;
-					}
-					default: close(); break;
+					ctx_.dispatch_event<tag_add_request_event>(event_source_, tags, tag_name_input_.input(), ImGui::ColorConvertFloat4ToU32(color_picker_.color()));
+					close();
+					break;
 				}
+				default: close(); break;
+			}
 		});
 	}
 }

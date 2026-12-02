@@ -8,7 +8,7 @@ namespace vt::widgets
 {
 	//Original Author: https://github.com/ocornut/imgui/issues/474#issuecomment-169480920
 	//This is a modified version
-	bool begin_button_dropdown(const char* label, ImVec2 button_size, float popup_height)
+	bool begin_button_dropdown(const char* label, ImVec2 button_size, bool enable_rounding, float popup_height)
 	{
 		ImGui::SameLine(0.f, 0.f);
 
@@ -18,10 +18,20 @@ namespace vt::widgets
 
 		ImVec2 cursor_pos = ImGui::GetCursorPos();
 
-		ImVec2 size(20, button_size.y);
-		bool pressed = ImGui::Button("##", size);
+		ImVec2 size(ImGui::CalcTextSize(icons::expand_less).x + style.FramePadding.x, button_size.y);
 
 		bool is_popup_open = ImGui::IsPopupOpen(label);
+		bool pressed;
+		if (enable_rounding)
+		{
+			pressed = ui::rounded_button_ex(is_popup_open ? icons::expand_less : icons::expand_more, size, ui::button_rounding::right());
+		}
+		else
+		{
+			pressed = ui::button_square(is_popup_open ? icons::expand_less : icons::expand_more, size);
+		}
+
+		/*
 		// Arrow
 		ImVec2 center(window->Pos.x + cursor_pos.x + 10, window->Pos.y + cursor_pos.y + button_size.y / 2);
 		float r = 5.f;
@@ -44,6 +54,7 @@ namespace vt::widgets
 			c = center + ImVec2(0.866f, 0.5f) * r;
 		}
 		window->DrawList->AddTriangleFilled(a, b, c, ImGui::GetColorU32(ImGuiCol_Text));
+		*/
 
 		// Popup
 		ImVec2 popup_pos;

@@ -462,7 +462,7 @@ namespace vt::widgets
 			//TODO: Maybe expose number of speeds in options
 			size_t speed_option_count = 8;
 			float popup_height = (speed_control_size.y + style.ItemSpacing.y) * speed_option_count + style.WindowPadding.y * 2.f;
-			if (widgets::begin_button_dropdown("##VideoPlayerSpeedDropdown", speed_control_size, popup_height))
+			if (widgets::begin_button_dropdown("##VideoPlayerSpeedDropdown", speed_control_size, false, popup_height))
 			{
 				ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{});
 				for (size_t i = 0; i < speed_option_count; ++i)

@@ -456,16 +456,19 @@ namespace vt::widgets
 					{
 						ImGui::Dummy(style.ItemSpacing);
 						ImGui::BeginGroup();
-						if (ImGui::Button(ctx_.lang->get("project.new").c_str(), button_size))
+						//ui::begin_accent_button_style();
+						if (ui::rounded_button_ex(ctx_.lang->get("project.new").c_str(), button_size, ui::button_rounding::left()))
 						{
 							open_project_config = true;
 							ImGui::CloseCurrentPopup();
 						}
+						bool dropdown_open = widgets::begin_button_dropdown("##ProjectDropdown", button_size, true);
+						//ui::end_accent_button_style();
 
-						if (widgets::begin_button_dropdown("##ProjectDropdown", button_size))
+						if (dropdown_open)
 						{
 							ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{});
-							if (ImGui::Button(ctx_.lang->get("project.add_existing").c_str(), button_size))
+							if (ui::rounded_button(ctx_.lang->get("project.add_existing").c_str(), button_size))
 							{
 								utils::dialog_filter filter{ "VideoTagger Project", project_info::extension };
 								auto result = utils::filesystem::get_file({}, { filter });

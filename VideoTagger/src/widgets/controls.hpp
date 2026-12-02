@@ -9,7 +9,7 @@
 
 namespace vt::widgets
 {
-	extern bool begin_button_dropdown(const char* label, ImVec2 button_size, float popup_height = 0.0f);
+	extern bool begin_button_dropdown(const char* label, ImVec2 button_size, bool enable_rounding = false, float popup_height = 0.0f);
 	extern void end_button_dropdown();
 
 	//TODO: min/max timestamp should be of type timestamp
