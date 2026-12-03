@@ -14,6 +14,11 @@ namespace vt::widgets
 		set_icon(icons::translate);
 	}
 
+	void localization_editor::on_display()
+	{
+		filter_.clear();
+	}
+
 	void localization_editor::on_render()
 	{
 		auto& langs = ctx_.lang_packs;
@@ -77,9 +82,14 @@ namespace vt::widgets
 		if (lang_count > 1) ui::tooltip("Delete");
 		ImGui::PopStyleVar();
 
+		if (widgets::search_bar("##LangKeyFilter", ctx_.lang->get("filter_hint").c_str(), filter_, 0.f, true, icons::filter))
+		{
+			filter_ = utils::string::to_lowercase(utils::string::trim_whitespace(filter_));
+		}
+
 		if (lang_count > 0 and ImGui::BeginTable("##Languages", static_cast<int>(lang_count + 1), table_flags))
 		{
-			auto keys_ = keys(langs);
+			auto keys_ = filtered_keys(langs);
 
 			ImGui::TableSetupColumn("Key", ImGuiTableColumnFlags_WidthFixed);
 			for (const auto& lang : langs)
@@ -133,5 +143,21 @@ namespace vt::widgets
 		std::vector<std::string> keys(key_set.begin(), key_set.end());
 		std::sort(keys.begin(), keys.end());
 		return keys;
+	}
+
+	std::vector<std::string> localization_editor::filtered_keys(const std::vector<std::shared_ptr<lang_pack>>& langs) const
+	{
+		auto all_keys = keys(langs);
+		if (filter_.empty()) return all_keys;
+
+		std::vector<std::string> filtered_keys;
+		for (const auto& key : all_keys)
+		{
+			if (utils::string::to_lowercase(key).find(utils::string::to_lowercase(filter_)) != std::string::npos)
+			{
+				filtered_keys.push_back(key);
+			}
+		}
+		return filtered_keys;
 	}
 }
